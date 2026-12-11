@@ -29,6 +29,10 @@ import com.example.model.VaultAccount
 import com.example.scripts.AutomationScriptVault
 import com.example.security.DeviceIdentityProvider
 import com.example.security.GateUiState
+import com.example.security.GitHubApproveDialogState
+import com.example.security.GitHubKeyApprovalRepository
+import com.example.security.GitHubRepoTarget
+import com.example.security.KeyApprovalResult
 import com.example.security.LicenseGateRepository
 import com.example.security.RuntimeIntegrityGuard
 import com.example.storage.VaultRepository
@@ -48,6 +52,7 @@ class AutomationViewModel(application: Application) : AndroidViewModel(applicati
     private val identityProvider: DeviceIdentityProvider = DeviceIdentityProvider(application)
     private var licenseRepo: LicenseGateRepository =
         LicenseGateRepository(identityProvider, RuntimeIntegrityGuard(application))
+    private val githubApprovalRepo = GitHubKeyApprovalRepository(application)
     private val verifyMutex = Mutex()
 
     private val _gateUiState = MutableStateFlow<GateUiState>(
@@ -57,6 +62,17 @@ class AutomationViewModel(application: Application) : AndroidViewModel(applicati
 
     private val _isGateRefreshing = MutableStateFlow(false)
     val isGateRefreshing: StateFlow<Boolean> = _isGateRefreshing.asStateFlow()
+
+    private val _githubApproveState = MutableStateFlow(
+        GitHubApproveDialogState(
+            keyInput = identityProvider.getPermanentHwid(),
+            tokenInput = githubApprovalRepo.loadSavedToken(),
+            hasSavedToken = githubApprovalRepo.loadSavedToken().isNotEmpty(),
+            target = githubApprovalRepo.loadSavedTarget(),
+            defaultTarget = githubApprovalRepo.defaultTarget(),
+        )
+    )
+    val githubApproveState: StateFlow<GitHubApproveDialogState> = _githubApproveState.asStateFlow()
 
     val tabBridge: TabRuntimeBridge = TabRuntimeBridge(
         context = application,
@@ -408,6 +424,229 @@ class AutomationViewModel(application: Application) : AndroidViewModel(applicati
 
     fun dismissBanner() {
         _statusBanner.value = null
+    }
+
+    fun openGitHubApproveDialog(prefillKey: String = licenseRepo.currentDeviceHwid()) {
+        val savedToken = githubApprovalRepo.loadSavedToken()
+        val savedTarget = githubApprovalRepo.loadSavedTarget()
+        val defTarget = githubApprovalRepo.defaultTarget()
+        _githubApproveState.value = _githubApproveState.value.copy(
+            isOpen = true,
+            keyInput = prefillKey.ifBlank { licenseRepo.currentDeviceHwid() },
+            tokenInput = _githubApproveState.value.tokenInput.ifBlank { savedToken },
+            hasSavedToken = savedToken.isNotEmpty(),
+            target = savedTarget,
+            defaultTarget = defTarget,
+            statusMessage = null,
+            isStatusError = false,
+            lastCommitUrl = null,
+        )
+    }
+
+    fun closeGitHubApproveDialog() {
+        _githubApproveState.value = _githubApproveState.value.copy(
+            isOpen = false,
+            isSubmitting = false,
+            isCheckingStatus = false,
+        )
+    }
+
+    fun updateGitHubKeyInput(value: String) {
+        _githubApproveState.value = _githubApproveState.value.copy(
+            keyInput = value,
+            checkedKeyPresent = null,
+            statusMessage = null,
+            isStatusError = false,
+        )
+    }
+
+    fun updateGitHubTokenInput(value: String) {
+        _githubApproveState.value = _githubApproveState.value.copy(
+            tokenInput = value,
+            statusMessage = null,
+            isStatusError = false,
+        )
+    }
+
+    fun updateRememberGitHubToken(remember: Boolean) {
+        _githubApproveState.value = _githubApproveState.value.copy(rememberToken = remember)
+        if (!remember) {
+            githubApprovalRepo.clearSavedToken()
+            _githubApproveState.value = _githubApproveState.value.copy(hasSavedToken = false)
+        }
+    }
+
+    fun clearSavedGitHubToken() {
+        githubApprovalRepo.clearSavedToken()
+        _githubApproveState.value = _githubApproveState.value.copy(
+            tokenInput = "",
+            hasSavedToken = false,
+            statusMessage = "Saved GitHub token cleared.",
+            isStatusError = false,
+        )
+    }
+
+    fun updateGitHubTarget(target: GitHubRepoTarget) {
+        _githubApproveState.value = _githubApproveState.value.copy(
+            target = target,
+            checkedKeyPresent = null,
+            statusMessage = null,
+            isStatusError = false,
+        )
+    }
+
+    fun resetGitHubTarget() {
+        val reset = githubApprovalRepo.resetTarget()
+        _githubApproveState.value = _githubApproveState.value.copy(
+            target = reset,
+            checkedKeyPresent = null,
+            statusMessage = "Target reset to ${reset.slug}/${reset.filePath}.",
+            isStatusError = false,
+        )
+    }
+
+    fun checkKeyStatusOnGitHub() {
+        val state = _githubApproveState.value
+        if (state.isSubmitting || state.isCheckingStatus) return
+        viewModelScope.launch {
+            _githubApproveState.value = state.copy(
+                isCheckingStatus = true,
+                statusMessage = null,
+                isStatusError = false,
+            )
+            when (val res = githubApprovalRepo.checkKeyStatus(state.target, state.keyInput, state.tokenInput)) {
+                is KeyApprovalResult.CheckStatus -> {
+                    _githubApproveState.value = _githubApproveState.value.copy(
+                        isCheckingStatus = false,
+                        checkedKeyPresent = res.isApproved,
+                        remoteKeyCount = res.totalKeys,
+                        statusMessage = res.message,
+                        isStatusError = false,
+                    )
+                }
+                is KeyApprovalResult.Error -> {
+                    _githubApproveState.value = _githubApproveState.value.copy(
+                        isCheckingStatus = false,
+                        statusMessage = res.message,
+                        isStatusError = true,
+                    )
+                }
+                else -> {
+                    _githubApproveState.value = _githubApproveState.value.copy(isCheckingStatus = false)
+                }
+            }
+        }
+    }
+
+    fun approveKeyOnGitHub() {
+        val state = _githubApproveState.value
+        if (state.isSubmitting || state.isCheckingStatus) return
+        viewModelScope.launch {
+            _githubApproveState.value = state.copy(
+                isSubmitting = true,
+                statusMessage = null,
+                isStatusError = false,
+                lastCommitUrl = null,
+            )
+            githubApprovalRepo.saveTarget(state.target)
+            if (state.rememberToken && state.tokenInput.isNotBlank()) {
+                githubApprovalRepo.saveToken(state.tokenInput)
+            }
+            val result = githubApprovalRepo.approveKeyOnGitHub(
+                target = state.target,
+                rawKey = state.keyInput,
+                rawToken = state.tokenInput,
+            )
+            when (result) {
+                is KeyApprovalResult.Approved -> {
+                    _githubApproveState.value = _githubApproveState.value.copy(
+                        isSubmitting = false,
+                        hasSavedToken = state.rememberToken && state.tokenInput.isNotBlank(),
+                        checkedKeyPresent = true,
+                        remoteKeyCount = result.totalKeys,
+                        statusMessage = result.message,
+                        isStatusError = false,
+                        lastCommitUrl = result.commitUrl,
+                    )
+                    _statusBanner.value = "Approved ${result.key} on GitHub"
+                    if (result.key == licenseRepo.currentDeviceHwid()) {
+                        verifyAccessAndUpdate(forceUiChecking = false)
+                    }
+                }
+                is KeyApprovalResult.AlreadyApproved -> {
+                    _githubApproveState.value = _githubApproveState.value.copy(
+                        isSubmitting = false,
+                        hasSavedToken = state.rememberToken && state.tokenInput.isNotBlank(),
+                        checkedKeyPresent = true,
+                        remoteKeyCount = result.totalKeys,
+                        statusMessage = result.message,
+                        isStatusError = false,
+                    )
+                    if (result.key == licenseRepo.currentDeviceHwid()) {
+                        verifyAccessAndUpdate(forceUiChecking = false)
+                    }
+                }
+                is KeyApprovalResult.Error -> {
+                    _githubApproveState.value = _githubApproveState.value.copy(
+                        isSubmitting = false,
+                        statusMessage = result.message,
+                        isStatusError = true,
+                    )
+                }
+                else -> {
+                    _githubApproveState.value = _githubApproveState.value.copy(isSubmitting = false)
+                }
+            }
+        }
+    }
+
+    fun revokeKeyOnGitHub() {
+        val state = _githubApproveState.value
+        if (state.isSubmitting || state.isCheckingStatus) return
+        viewModelScope.launch {
+            _githubApproveState.value = state.copy(
+                isSubmitting = true,
+                statusMessage = null,
+                isStatusError = false,
+                lastCommitUrl = null,
+            )
+            githubApprovalRepo.saveTarget(state.target)
+            if (state.rememberToken && state.tokenInput.isNotBlank()) {
+                githubApprovalRepo.saveToken(state.tokenInput)
+            }
+            when (val res = githubApprovalRepo.revokeKeyOnGitHub(state.target, state.keyInput, state.tokenInput)) {
+                is KeyApprovalResult.Revoked -> {
+                    _githubApproveState.value = _githubApproveState.value.copy(
+                        isSubmitting = false,
+                        checkedKeyPresent = false,
+                        remoteKeyCount = res.totalKeys,
+                        statusMessage = res.message,
+                        isStatusError = false,
+                        lastCommitUrl = res.commitUrl,
+                    )
+                    _statusBanner.value = "Revoked ${res.key} from GitHub"
+                }
+                is KeyApprovalResult.CheckStatus -> {
+                    _githubApproveState.value = _githubApproveState.value.copy(
+                        isSubmitting = false,
+                        checkedKeyPresent = res.isApproved,
+                        remoteKeyCount = res.totalKeys,
+                        statusMessage = res.message,
+                        isStatusError = false,
+                    )
+                }
+                is KeyApprovalResult.Error -> {
+                    _githubApproveState.value = _githubApproveState.value.copy(
+                        isSubmitting = false,
+                        statusMessage = res.message,
+                        isStatusError = true,
+                    )
+                }
+                else -> {
+                    _githubApproveState.value = _githubApproveState.value.copy(isSubmitting = false)
+                }
+            }
+        }
     }
 
     fun onTrimMemory(level: Int) {

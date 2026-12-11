@@ -93,6 +93,7 @@ fun TopControlHeader(
     onStartAll: () -> Unit,
     onStopAll: () -> Unit,
     onSelectTabSlot: (Int) -> Unit,
+    onOpenGitHubApprove: () -> Unit = {},
 ) {
     val anyRunning = tabStates.any { it.isRunning }
     val readyColor by animateColorAsState(
@@ -176,6 +177,20 @@ fun TopControlHeader(
                             style = MaterialTheme.typography.labelMedium,
                         )
                     }
+                }
+
+                IconButton(
+                    onClick = onOpenGitHubApprove,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("header_github_approve_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Key,
+                        contentDescription = stringResource(R.string.cd_github_approve),
+                        tint = NeonGreen,
+                        modifier = Modifier.size(19.dp),
+                    )
                 }
 
                 if (showControlsPanel) {

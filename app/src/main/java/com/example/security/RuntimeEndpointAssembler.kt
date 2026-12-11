@@ -52,6 +52,64 @@ object RuntimeEndpointAssembler {
         }
     }
 
+    fun defaultRepoOwner(): String = decodeAndWipe(RemoteStorageNodes.ownerSegment())
+
+    fun defaultRepoName(): String = decodeAndWipe(RuntimeAssetSegments.repoNameSegment())
+
+    fun defaultBranch(): String = decodeAndWipe(NetProtocolTokens.branchSegment())
+
+    fun defaultKeyFilePath(): String = decodeAndWipe(RuntimeAssetSegments.keyDocSegment())
+
+    fun buildCustomKeyApiUrl(
+        owner: String,
+        repo: String,
+        branch: String,
+        path: String,
+        includeRef: Boolean = true,
+    ): String {
+        val cleanOwner = owner.trim().trim('/')
+        val cleanRepo = repo.trim().trim('/')
+        val cleanPath = path.trim().trimStart('/')
+        val cleanBranch = branch.trim().ifBlank { "main" }
+        val base = "https://api.github.com/repos/$cleanOwner/$cleanRepo/contents/$cleanPath"
+        return if (includeRef) "$base?ref=${android.net.Uri.encode(cleanBranch)}" else base
+    }
+
+    fun buildKeyGitHubEditUrl(
+        owner: String = defaultRepoOwner(),
+        repo: String = defaultRepoName(),
+        branch: String = defaultBranch(),
+        path: String = defaultKeyFilePath(),
+    ): String {
+        val cleanOwner = owner.trim().trim('/')
+        val cleanRepo = repo.trim().trim('/')
+        val cleanBranch = branch.trim().ifBlank { "main" }
+        val cleanPath = path.trim().trimStart('/')
+        return "https://github.com/$cleanOwner/$cleanRepo/edit/$cleanBranch/$cleanPath"
+    }
+
+    fun buildKeyIssueRequestUrl(
+        owner: String = defaultRepoOwner(),
+        repo: String = defaultRepoName(),
+        hwid: String,
+    ): String {
+        val cleanOwner = owner.trim().trim('/')
+        val cleanRepo = repo.trim().trim('/')
+        val title = android.net.Uri.encode("Key Approve Request: $hwid")
+        val body = android.net.Uri.encode(
+            "Device ID (HWID):\n```\n$hwid\n```\n\nPlease approve this key in Userkey.txt."
+        )
+        return "https://github.com/$cleanOwner/$cleanRepo/issues/new?title=$title&body=$body"
+    }
+
+    private fun decodeAndWipe(bytes: ByteArray): String {
+        return try {
+            String(bytes, Charsets.UTF_8)
+        } finally {
+            Arrays.fill(bytes, 0.toByte())
+        }
+    }
+
     private fun buildGitHubApiUrl(fileSegment: ByteArray): String {
         val parts = listOf(
             NetProtocolTokens.schemeSegment(),

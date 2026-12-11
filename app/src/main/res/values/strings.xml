@@ -9,10 +9,12 @@
     <string name="action_zoom">Zoom</string>
     <string name="add_extension_btn">Add Extension (.zip / .crx)</string>
     <string name="app_name">Meta Auto Pro</string>
+    <string name="approve_github_btn">Approve Key on GitHub</string>
     <string name="cd_close_zoom">Return to 2x2 grid</string>
     <string name="cd_copy_2fa">Copy 2FA key</string>
     <string name="cd_copy_phone">Copy phone number</string>
     <string name="cd_delete_extension">Remove extension</string>
+    <string name="cd_github_approve">Approve key on GitHub</string>
     <string name="cd_refresh_tab">Refresh tab</string>
     <string name="cd_toggle_password">Toggle password visibility</string>
     <string name="clear_vault_btn">Clear Vault</string>

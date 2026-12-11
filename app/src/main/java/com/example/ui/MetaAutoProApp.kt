@@ -51,6 +51,7 @@ fun MetaAutoProApp(
 ) {
     val gateUiState by viewModel.gateUiState.collectAsStateWithLifecycle()
     val isGateRefreshing by viewModel.isGateRefreshing.collectAsStateWithLifecycle()
+    val githubApproveState by viewModel.githubApproveState.collectAsStateWithLifecycle()
 
     when (val gate = gateUiState) {
         is GateUiState.ForceUpdate -> {
@@ -64,17 +65,39 @@ fun MetaAutoProApp(
             LicenseLockScreen(
                 gateState = gate,
                 onRetryVerify = { viewModel.verifyAccessAndUpdate(forceUiChecking = true) },
+                onOpenGitHubApprove = { viewModel.openGitHubApproveDialog(gate.hwid) },
             )
         }
         is GateUiState.Unlocked -> {
-            UnlockedMetaAutoProContent(viewModel = viewModel)
+            UnlockedMetaAutoProContent(
+                viewModel = viewModel,
+                onOpenGitHubApprove = { viewModel.openGitHubApproveDialog() },
+            )
         }
+    }
+
+    if (githubApproveState.isOpen) {
+        GitHubKeyApproveDialog(
+            state = githubApproveState,
+            currentDeviceHwid = gateUiState.hwid,
+            onKeyInputChange = { viewModel.updateGitHubKeyInput(it) },
+            onTokenInputChange = { viewModel.updateGitHubTokenInput(it) },
+            onRememberTokenChange = { viewModel.updateRememberGitHubToken(it) },
+            onClearSavedToken = { viewModel.clearSavedGitHubToken() },
+            onTargetChange = { viewModel.updateGitHubTarget(it) },
+            onResetTarget = { viewModel.resetGitHubTarget() },
+            onCheckStatus = { viewModel.checkKeyStatusOnGitHub() },
+            onApproveKey = { viewModel.approveKeyOnGitHub() },
+            onRevokeKey = { viewModel.revokeKeyOnGitHub() },
+            onDismiss = { viewModel.closeGitHubApproveDialog() },
+        )
     }
 }
 
 @Composable
 private fun UnlockedMetaAutoProContent(
     viewModel: AutomationViewModel,
+    onOpenGitHubApprove: () -> Unit,
 ) {
     val tabStates by viewModel.tabStates.collectAsStateWithLifecycle()
     val logs by viewModel.logs.collectAsStateWithLifecycle()
@@ -203,6 +226,7 @@ private fun UnlockedMetaAutoProContent(
                     viewModel.selectNavTab(MainNavTab.BROWSER)
                     viewModel.toggleZoom(slot)
                 },
+                onOpenGitHubApprove = onOpenGitHubApprove,
             )
 
             Box(

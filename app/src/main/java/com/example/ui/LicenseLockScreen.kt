@@ -35,6 +35,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Refresh
@@ -78,6 +79,7 @@ import kotlinx.coroutines.delay
 fun LicenseLockScreen(
     gateState: GateUiState,
     onRetryVerify: () -> Unit,
+    onOpenGitHubApprove: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     BackHandler(enabled = true) {}
@@ -717,6 +719,37 @@ fun LicenseLockScreen(
                         letterSpacing = 0.3.sp,
                     )
                 }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp)
+                    .clip(RoundedCornerShape(15.dp))
+                    .background(Color(0x1455DFB0))
+                    .border(1.dp, Color(0x5555DFB0), RoundedCornerShape(15.dp))
+                    .clickable(enabled = !isChecking) { onOpenGitHubApprove() }
+                    .testTag("open_github_approve_button"),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = Icons.Default.CloudDone,
+                    contentDescription = "Approve key on GitHub",
+                    modifier = Modifier.size(18.dp),
+                    tint = green,
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = "APPROVE KEY ON GITHUB",
+                    color = green,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontFamily = InterFont,
+                    letterSpacing = 0.4.sp,
+                )
             }
 
             Spacer(modifier = Modifier.height(16.dp))
