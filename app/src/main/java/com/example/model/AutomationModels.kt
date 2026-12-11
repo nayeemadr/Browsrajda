@@ -1,0 +1,118 @@
+package com.example.model
+
+import java.util.Locale
+
+enum class MainNavTab {
+    BROWSER,
+    VAULT,
+    EXTENSIONS,
+}
+
+enum class CountryOption(
+    val code: String,
+    val label: String,
+    val dialCode: String,
+    val flag: String,
+) {
+    US("US", "🇺🇸 US +1", "+1", "🇺🇸"),
+    BD("BD", "🇧🇩 BD +880", "+880", "🇧🇩"),
+    CA("CA", "🇨🇦 CA +1", "+1", "🇨🇦"),
+    JP("JP", "🇯🇵 JP +81", "+81", "🇯🇵"),
+    SG("SG", "🇸🇬 SG +65", "+65", "🇸🇬"),
+    MY("MY", "🇲🇾 MY +60", "+60", "🇲🇾"),
+    ID("ID", "🇮🇩 ID +62", "+62", "🇮🇩"),
+    TH("TH", "🇹🇭 TH +66", "+66", "🇹🇭"),
+    VN("VN", "🇻🇳 VN +84", "+84", "🇻🇳"),
+    PH("PH", "🇵🇭 PH +63", "+63", "🇵🇭"),
+    KR("KR", "🇰🇷 KR +82", "+82", "🇰🇷"),
+    CN("CN", "🇨🇳 CN +86", "+86", "🇨🇳"),
+    PK("PK", "🇵🇰 PK +92", "+92", "🇵🇰"),
+    NP("NP", "🇳🇵 NP +977", "+977", "🇳🇵"),
+    LK("LK", "🇱🇰 LK +94", "+94", "🇱🇰"),
+    IN("IN", "🇮🇳 IN +91", "+91", "🇮🇳"),
+    GB("GB", "🇬🇧 UK +44", "+44", "🇬🇧"),
+    AU("AU", "🇦🇺 AU +61", "+61", "🇦🇺"),
+    DE("DE", "🇩🇪 DE +49", "+49", "🇩🇪"),
+    FR("FR", "🇫🇷 FR +33", "+33", "🇫🇷"),
+    IT("IT", "🇮🇹 IT +39", "+39", "🇮🇹"),
+    ES("ES", "🇪🇸 ES +34", "+34", "🇪🇸"),
+    BR("BR", "🇧🇷 BR +55", "+55", "🇧🇷"),
+    RU("RU", "🇷🇺 RU +7", "+7", "🇷🇺");
+
+    companion object {
+        fun fromCode(code: String?): CountryOption {
+            val upper = code?.trim()?.uppercase(Locale.ROOT).orEmpty()
+            return entries.firstOrNull { it.code == upper } ?: US
+        }
+    }
+}
+
+data class TabSlotState(
+    val tabIndex: Int,
+    val label: String = "T${tabIndex + 1}",
+    val isRunning: Boolean = false,
+    val isWorkerReady: Boolean = false,
+    val currentStep: String = "idle",
+    val completedCount: Int = 0,
+    val currentUrl: String = "",
+    val pageProgress: Int = 100,
+    val isLoading: Boolean = false,
+    val lastError: String? = null,
+)
+
+data class LogLine(
+    val id: Long,
+    val tabIndex: Int,
+    val timestamp: String,
+    val message: String,
+)
+
+data class VaultAccount(
+    val phone: String,
+    val password: String,
+    val twoFaKey: String,
+    val initialGmail: String,
+    val email: String,
+    val username: String,
+    val country: String,
+    val createdAt: String,
+)
+
+data class ContentScriptRule(
+    val matches: List<String>,
+    val excludeMatches: List<String>,
+    val jsFiles: List<String>,
+    val cssFiles: List<String>,
+    val runAt: String,
+    val allFrames: Boolean,
+    val matchAboutBlank: Boolean = false,
+    val includeGlobs: List<String> = emptyList(),
+    val excludeGlobs: List<String> = emptyList(),
+    val dynamicId: String? = null,
+)
+
+data class DnrQueryRedirectRule(
+    val regexFilter: String,
+    val resourceTypes: List<String> = emptyList(),
+    val queryParams: Map<String, String> = emptyMap(),
+)
+
+data class InstalledExtension(
+    val id: String,
+    val name: String,
+    val version: String,
+    val description: String,
+    val enabled: Boolean,
+    val directoryPath: String,
+    val popupPath: String?,
+    val backgroundScripts: List<String>,
+    val contentScripts: List<ContentScriptRule>,
+    val iconPath: String? = null,
+    val optionsPath: String? = null,
+    val fileCount: Int = 0,
+    val totalSizeBytes: Long = 0L,
+    val backgroundModule: Boolean = false,
+    val backgroundPage: String? = null,
+    val dnrRedirectRules: List<DnrQueryRedirectRule> = emptyList(),
+    val manifestJson: String = "{}",
+)

@@ -1,0 +1,8 @@
+{
+  "name": "Meta Auto Pro",
+  "description": "Multi-slot browser automation, Chrome extension runtime, and account vault manager for Android.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
